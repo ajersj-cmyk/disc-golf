@@ -1,7 +1,7 @@
 // render.js — asset-based watercolor compositor (Canvas2D, GPU-light).
 // Background + tint + cold-press paper grain are baked once per hole into offscreen buffers;
 // the basket sprite and the live physics-driven disc are drawn crisp on top each frame.
-import { BASKET } from './physics.js';
+import { BASKET } from './physics.js?v=3';
 
 function cover(ctx, img, W, H) {
   const ir = img.width / img.height, cr = W / H;
@@ -14,21 +14,34 @@ export class World {
 
   build(hole) {
     const cam = this.cam, W = cam.w, H = cam.h, IMG = this.img;
-    const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
-    const c = buf.getContext('2d');
     const bg = IMG['hole' + hole.n] || IMG.hole1;
-    if (bg) cover(c, bg, W, H); else { c.fillStyle = '#dfe7cf'; c.fillRect(0, 0, W, H); }
-    // subtle time-of-day tint wash
+    // 1) the painting at native resolution with tint + paper grain baked in. The fairway view draws a
+    //    zoomed window of this one image per frame (single drawImage, no per-frame compositing).
+    const iw = bg ? bg.width : 720, ih = bg ? bg.height : 1280;
+    const pb = document.createElement('canvas'); pb.width = iw; pb.height = ih;
+    const pc = pb.getContext('2d');
+    if (bg) pc.drawImage(bg, 0, 0); else { pc.fillStyle = '#dfe7cf'; pc.fillRect(0, 0, iw, ih); }
     if (hole.tint) {
-      c.save(); c.globalCompositeOperation = 'soft-light';
+      pc.save(); pc.globalCompositeOperation = 'soft-light';
       const warm = (hole.tint.l || 0) >= 0;
-      c.fillStyle = warm ? 'rgba(255,224,170,0.16)' : 'rgba(165,190,235,0.16)';
-      c.fillRect(0, 0, W, H); c.restore();
+      pc.fillStyle = warm ? 'rgba(255,224,170,0.16)' : 'rgba(165,190,235,0.16)';
+      pc.fillRect(0, 0, iw, ih); pc.restore();
     }
-    // baked cold-press paper grain (multiply) — zero per-frame cost
-    if (IMG.paper) { c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.5; cover(c, IMG.paper, W, H); c.restore(); }
+    if (IMG.paper) { pc.save(); pc.globalCompositeOperation = 'multiply'; pc.globalAlpha = 0.5;
+      for (let y = 0; y < ih; y += 256) for (let x = 0; x < iw; x += 256) pc.drawImage(IMG.paper, x, y, 256, 256);
+      pc.restore(); }
+    this.paint = pb;
+    // 2) tee framing for THIS screen: cover-fit, then slide the crop vertically so the basket's painted spot
+    //    is on screen at every aspect (a landscape phone/TV only shows a horizontal band of the portrait art).
+    const [au, av] = hole.anchor || [0.5, 0.645];
+    const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k;
+    const ox = (W - dw) / 2;
+    const oy = Math.max(H - dh, Math.min(0, H * 0.6 - av * dh));
+    this.base = { k, dw, dh, ox, oy, ax: ox + au * dw, ay: oy + av * dh, au, av };
+    // 3) screen-size tee view (used as the putt backdrop) + pre-blurred copy for the rack-focus
+    const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
+    buf.getContext('2d').drawImage(pb, ox, oy, dw, dh);
     this.sharp = buf;
-    // pre-blurred copy for the Paper-Toss rack-focus backdrop
     const bb = document.createElement('canvas'); bb.width = W; bb.height = H;
     const bc = bb.getContext('2d');
     try { bc.filter = 'blur(7px)'; bc.drawImage(buf, 0, 0); bc.filter = 'none'; }
@@ -37,41 +50,60 @@ export class World {
     this.blur = bb; this.hole = hole;
   }
 
-  // ---- fairway / tee view ----
-  drawFairway(ctx, disc, opts = {}) {
-    const cam = this.cam, W = cam.w, H = cam.h, b = this.hole.basket;
-    ctx.clearRect(0, 0, W, H);
-    // painted backdrop creeps in as the camera advances downrange (scaled about the ground horizon so the
-    // basket-on-ground alignment is untouched), with a small lateral pan. s=1 at the tee = original framing.
-    const prog = Math.max(0, Math.min(1, cam.pos[0] / Math.max(10, b.x - 10)));
-    const s = 1 + 0.95 * prog;
-    if (s > 1.001) {
-      const hy = H * cam.horizon, lim = (s - 1) * W / 2;
-      const pan = Math.max(-lim, Math.min(lim, -cam.pos[1] * 14 * s));
-      ctx.drawImage(this.sharp, 0, 0, W, H, W / 2 - (W / 2) * s + pan, hy - hy * s, W * s, H * s);
-    } else ctx.drawImage(this.sharp, 0, 0);
-    const beyond = disc && disc.flying && disc.pos[0] > b.x;
-    if (beyond) this._discFair(ctx, disc, opts);
-    this._basketFair(ctx, b);
-    if (!beyond && disc && disc.flying) this._discFair(ctx, disc, opts);
-    this._foreground(ctx, opts, prog);
+  // ---- the painting is the source of truth ----
+  // Viewpoint (vx, vy) in world metres (camera sits there, eye height cam.pos[2], looking downrange).
+  // Zoom the painting about the basket's painted spot by s ~ (tee distance / current distance), size the
+  // basket by the same s, then fit a pinhole camera that puts the basket exactly on that spot so the
+  // live disc is drawn in the same frame. The basket can't slide off the painted grass by construction.
+  view(vx, vy) {
+    const cam = this.cam, W = cam.w, H = cam.h, B = this.base, b = this.hole.basket, Z = cam.pos[2] || 2.2;
+    const NEAR = 8;                                   // the lie sits NEAR m in front of the camera
+    // From the tee the camera looks straight downrange and sees the basket at angle th0 (= its painted spot).
+    // From any other spot you face the basket the same way: yaw keeps the basket at that same bearing.
+    const th0 = Math.atan2(b.y, b.x + NEAR);
+    let dist = Math.hypot(b.x - vx, b.y - vy);
+    if (dist < 18) { const k = 18 / Math.max(0.01, dist); vx = b.x - (b.x - vx) * k; vy = b.y - (b.y - vy) * k; dist = 18; }
+    const yaw = Math.atan2(b.y - vy, b.x - vx) - th0;
+    const dv = dist * Math.cos(th0);                  // basket depth along the view axis
+    const dTee = b.x + NEAR;                          // tee viewpoint -> basket depth
+    const raw = Math.max(1, dTee / dv), SMAX = 3.6;
+    const s = 1 + (SMAX - 1) * (1 - Math.exp(-(raw - 1) / (SMAX - 1)));   // ~linear early, soft-capped
+    // basket size: readable at every aspect; tied to the painting scale (geometric mean with screen height)
+    const hTee = (0.034 + 1.2 / dTee) * Math.sqrt(B.dh * H);
+    const hb = hTee * s;
+    // pinhole focal so the lie (NEAR m ahead) lands near the bottom and the basket on its painted spot
+    const f = Math.max(H * 0.5, (H * 0.93 - B.ay) / (Z * (1 / NEAR - 1 / dv)));
+    // turning to face the basket pans the far painting a little (damped, clamped so it always covers)
+    const L0 = B.ax + s * (B.ox - B.ax), R0 = L0 + B.dw * s;
+    const pan = Math.max(W - R0, Math.min(-L0, -yaw * f * 0.35));
+    const bx = B.ax + pan, by = B.ay;
+    cam.set({ pos: [vx, vy, Z], focal: f, yaw, cx: bx - f * Math.tan(th0), hy: by - f * Z / dv });
+    return { s, raw, dv, f, pan, hb, bx, by, yaw,
+      rect: { x: L0 + pan, y: B.ay + s * (B.oy - B.ay), w: B.dw * s, h: B.dh * s } };
   }
 
-  _basketFair(ctx, b) {
-    const cam = this.cam, base = cam.project(b.x, b.y, 0), top = cam.project(b.x, b.y, 1.55);
-    if (!base.visible) return;
+  // ---- fairway / tee view ----
+  // vp = viewpoint [x, y] the game wants to look from (eased chase / lie position)
+  drawFairway(ctx, disc, opts = {}, vp = null) {
+    const cam = this.cam, W = cam.w, H = cam.h, b = this.hole.basket;
+    const v = this.view(vp ? vp[0] : cam.pos[0], vp ? vp[1] : cam.pos[1]); this.lastView = v;
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(this.paint, v.rect.x, v.rect.y, v.rect.w, v.rect.h);
+    const beyond = disc && disc.flying && disc.pos[0] > b.x;
+    if (beyond) this._discFair(ctx, disc, opts);
+    this._basketFair(ctx, v);
+    if (!beyond && disc && disc.flying) this._discFair(ctx, disc, opts);
+    this._foreground(ctx, opts, Math.max(0, Math.min(1, (v.s - 1) / 1.6)));
+  }
+
+  _basketFair(ctx, v) {
     const spr = this.img.full_basket; if (!spr) return;
-    // pole base == ground contact point (base.sy sits on the painted fairway because cam.horizon matches the art).
-    // true perspective height, plus a little boost that fades with nearness so a far basket still reads as a basket.
-    const trueH = base.sy - top.sy;
-    const hpx = trueH * 1.5 + 12;
-    // crop the sprite to its painted content so the bottom edge of the pole is the bottom of the drawn rect
-    const bb = this._sprBox(spr);
-    const wpx = hpx * (bb.sw / bb.sh);
-    // soft grass-contact shadow, anchored at the ground point
+    const hpx = v.hb, bb = this._sprBox(spr), wpx = hpx * (bb.sw / bb.sh);
+    // soft grass-contact shadow, anchored at the painted ground point
     ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = '#2f3a24';
-    ctx.beginPath(); ctx.ellipse(base.sx, base.sy, wpx * 0.55, Math.max(1.5, wpx * 0.14), 0, 0, 6.3); ctx.fill(); ctx.restore();
-    ctx.drawImage(spr, bb.sx, bb.sy, bb.sw, bb.sh, base.sx - wpx / 2, base.sy - hpx, wpx, hpx);
+    ctx.beginPath(); ctx.ellipse(v.bx, v.by, wpx * 0.55, Math.max(1.5, wpx * 0.14), 0, 0, 6.3); ctx.fill(); ctx.restore();
+    ctx.drawImage(spr, bb.sx, bb.sy, bb.sw, bb.sh, v.bx - wpx / 2, v.by - hpx, wpx, hpx);
+    this.basketBox = { x: v.bx - wpx / 2, y: v.by - hpx, w: wpx, h: hpx, baseX: v.bx, baseY: v.by };
   }
 
   // alpha bounding box of a sprite (cached) — ignores transparent padding

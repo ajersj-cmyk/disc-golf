@@ -1,7 +1,7 @@
 // putt.js — self-contained, reusable PUTT ENGINE (swipe -> inputs -> deterministic outcome).
 // Pure functions + a tiny class so a future Paper-Toss-style mini-putt mode can drop this in with no game-state deps.
 // The *only* inputs are the swipe vector and the distance; same swipe path + distance => same result, always.
-import { simulatePutt, puttWindow, puttBestLoft, PUTT } from './physics.js';
+import { simulatePutt, puttWindow, puttBestLoft, PUTT } from './physics.js?v=3';
 export { simulatePutt, puttWindow, puttBestLoft, PUTT };
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);

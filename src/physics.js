@@ -1,5 +1,5 @@
 // physics.js — flight integrator + deterministic putt projectile + basket bands (pure, no DOM).
-import { M_TO_FT } from './discs.js';
+import { M_TO_FT } from './discs.js?v=3';
 
 export const CONST = {
   g: 9.81,
