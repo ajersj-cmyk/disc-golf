@@ -1,7 +1,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #20241a; overflow: hidden;
+html, body { margin: 0; height: 100%; height: 100dvh; overscroll-behavior: none; background: #20241a; overflow: hidden;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #3a3326; }
-#stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; }
 #game { position: absolute; inset: 0; touch-action: none; display: block; }
 
 .screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5; }
@@ -41,7 +41,7 @@ h2 { margin: 0 0 8px; color: #4a5a32; font-family: Georgia, serif; }
 .teesign .btn { background: linear-gradient(#e7c56a,#caa33f); color: #4a3310; }
 
 /* HUD */
-.hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 12px; gap: 8px; }
+.hud-top { padding-top: max(10px, env(safe-area-inset-top)) !important; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 12px; gap: 8px; }
 .scrap { background: rgba(247,241,224,0.92); color: #4a4330; border: 1px solid #d3c198; border-radius: 8px;
   padding: 6px 12px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,0.25); transform: rotate(-1deg); }
 .scrap.right { transform: rotate(1deg); display: flex; align-items: center; gap: 8px; }
