@@ -6,8 +6,13 @@
 function mk(n, id, name, ft, m, par, by, corridorHalf, hazards, bg, tint, notes) {
   const bx = Math.round(Math.sqrt(Math.max(0, m * m - by * by)) * 10) / 10;
   return { n, id, name, ft, m, par, bg, tint, notes,
-    tee: { x: 0, y: 0 }, basket: { x: bx, y: by }, corridorHalf, hazards };
+    tee: { x: 0, y: 0 }, basket: { x: bx, y: by }, corridorHalf, hazards,
+    // where the basket stands IN THE PAINTING (fractions of the hole image), as seen from the tee.
+    // The fairway view zooms the painting about this point, so the basket is pinned to the painted grass.
+    anchor: ANCHOR[n] || [0.5 + 0.6 * by / m, 0.645] };
 }
+// per-painting overrides where the default spot would land on water or off the fairway
+const ANCHOR = { 3: [0.42, 0.648], 4: [0.55, 0.645], 5: [0.5, 0.70], 8: [0.42, 0.648] };
 
 export const COURSE = {
   id: 'pines', name: 'The Pines', par: 30,

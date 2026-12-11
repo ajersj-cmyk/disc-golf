@@ -76,3 +76,6 @@ h2 { margin: 0 0 8px; color: #4a5a32; font-family: Georgia, serif; }
 /* putt/throw mode buttons (not meters/dials) */
 .tbtn.pill { background: rgba(247,241,224,0.92); color: #4a5a32; border-radius: 999px; border: 1px solid #d3c198; }
 .tbtn.pill.hidden { display: none; }
+
+.build-tag { opacity: .55; font-size: 11px; margin: 6px 0 0; letter-spacing: .04em; }
+small.build-tag { margin: 0 0 0 6px; }

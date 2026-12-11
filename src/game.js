@@ -1,18 +1,20 @@
 // game.js — full front end: menu, course/hand select, 9-hole round with scorecard,
 // tee-sign intro, shot UI, deterministic Paper-Toss putt, hole/round complete, lite toggle.
-import { DISCS, DISC_ORDER, M_TO_FT } from './discs.js';
-import { simulateThrow } from './physics.js';
-import { PuttEngine, simulatePutt, puttWindow, puttBestLoft, PUTT } from './putt.js';
-import { throwSwipeToInputs } from './throwswipe.js';
-import { TRAINER_LESSONS } from './trainer.js';
-import { COURSE, hazardAt, dropLie } from './course.js';
-import { Camera } from './camera.js';
-import { World } from './render.js';
-import { SwipeInput } from './input.js';
+import { DISCS, DISC_ORDER, M_TO_FT } from './discs.js?v=3';
+import { simulateThrow } from './physics.js?v=3';
+import { PuttEngine, simulatePutt, puttWindow, puttBestLoft, PUTT } from './putt.js?v=3';
+import { throwSwipeToInputs } from './throwswipe.js?v=3';
+import { TRAINER_LESSONS } from './trainer.js?v=3';
+import { COURSE, hazardAt, dropLie } from './course.js?v=3';
+import { Camera } from './camera.js?v=3';
+import { World } from './render.js?v=3';
+import { SwipeInput } from './input.js?v=3';
 
 // Screen-height fraction where the PAINTED fairway grass vanishes (the ground plane's horizon).
 // The pinhole camera's horizon must match the art, or distant ground objects float up in the trees.
 const GROUND_HORIZON = 0.76;
+// bump with tools/stamp_build.py (also versions every import + asset URL so phones never mix old/new files)
+const BUILD = '3';
 const FT = M_TO_FT;
 const el = id => document.getElementById(id);
 const ASSETS = ['hole1','hole2','hole3','hole4','hole5','hole6','hole7','hole8','hole9',
@@ -29,7 +31,7 @@ const G = {
   holeIndex: 0, hole: COURSE.holes[0],
   lie: { x: 0, y: 0 }, strokes: 0, scores: new Array(9).fill(null),
   discState: { flying: false, pos: [0, 0, 1.2], disc: DISCS.ridge, roll: 0, trail: [] },
-  putt: null, anim: null, animating: false, resolved: 0,
+  vp: [-8, 0, 2.2], putt: null, anim: null, animating: false, resolved: 0,
   lastFlight: null, lastResult: null,
 };
 
@@ -44,12 +46,15 @@ const PUTT_AUTO_M = 10;
 // ---------- camera follow ----------
 // Camera sits CAM_BACK m behind a point on the +x axis (the pinhole looks straight downrange), lateral y follows it.
 const CAM_BACK = 8, CAM_Z = 2.2, CHASE_BACK = 9.5;
-function lieCamPos() { return [G.lie.x - CAM_BACK, G.lie.y, CAM_Z]; }
-function snapCam() { if (cam) cam.pos = lieCamPos(); }
+// facing angle at a lie: you turn to face the basket (relative to the tee's straight-downrange view, so the tee is 0)
+function faceAngle(lie = G.lie) { const b = G.hole.basket; return Math.atan2(b.y - lie.y, b.x - lie.x) - Math.atan2(b.y, b.x); }
+function lieCamPos() { const a = faceAngle(); return [G.lie.x - CAM_BACK * Math.cos(a), G.lie.y - CAM_BACK * Math.sin(a), CAM_Z]; }
+function snapCam() { G.vp = lieCamPos(); }
 // ease cam.pos toward target; k = stiffness (1/s). frame-rate independent.
+// G.vp is the viewpoint the fairway view looks from; World.view() turns it into painting zoom + camera.
 function easeCam(t, dt, k) {
-  const a = 1 - Math.exp(-k * dt);
-  cam.pos = [cam.pos[0] + (t[0] - cam.pos[0]) * a, cam.pos[1] + (t[1] - cam.pos[1]) * a, cam.pos[2] + (t[2] - cam.pos[2]) * a];
+  const a = 1 - Math.exp(-k * dt), p = G.vp;
+  G.vp = [p[0] + (t[0] - p[0]) * a, p[1] + (t[1] - p[1]) * a, p[2] + (t[2] - p[2]) * a];
 }
 // after the disc lands: glide the camera to sit behind the new lie, so the next throw is framed from there
 function settleCam() {
@@ -59,8 +64,8 @@ function settleCam() {
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = lieCamPos();
     easeCam(t, dt, 5);
-    const done = Math.abs(cam.pos[0] - t[0]) < 0.03 && Math.abs(cam.pos[1] - t[1]) < 0.03;
-    if (done) { cam.pos = t; G.camAnim = null; } else G.camAnim = requestAnimationFrame(step);
+    const done = Math.abs(G.vp[0] - t[0]) < 0.03 && Math.abs(G.vp[1] - t[1]) < 0.03;
+    if (done) { G.vp = t; G.camAnim = null; } else G.camAnim = requestAnimationFrame(step);
     if (G.mode !== 'putt') render();
   };
   G.camAnim = requestAnimationFrame(step);
@@ -72,7 +77,7 @@ function fit() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = w * DPR; canvas.height = h * DPR; canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cam.resize(w, h); cam.set({ pos: lieCamPos(), focal: w * 0.9, horizon: GROUND_HORIZON });
+  cam.resize(w, h); cam.set({ pos: lieCamPos(), horizon: GROUND_HORIZON });
   if (world && G.hole) world.build(G.hole);
   render();
 }
@@ -105,7 +110,7 @@ function gotoHole(i, opts = {}) {
   G.disc = 'ridge'; G.lastResult = null; G.putt = null; G.mode = 'fairway';
   G.discState = { flying: false, pos: [0, 0, 1.2], disc: DISCS.ridge, roll: 0, trail: [] };
   if (G.camAnim) { cancelAnimationFrame(G.camAnim); G.camAnim = null; }
-  cam.set({ pos: lieCamPos(), focal: cam.w * 0.9, horizon: GROUND_HORIZON });
+  G.vp = lieCamPos(); cam.set({ pos: lieCamPos(), horizon: GROUND_HORIZON });
   world.build(G.hole);
   if (opts.intro) showIntro(); else beginHole();
 }
@@ -148,7 +153,9 @@ function roundComplete() {
 function doThrow({ power, aimDeg = 0, hyzer = 0, wrongWay = false }) {
   const disc = DISCS[G.disc];
   const flight = simulateThrow({ disc, power, throwType: G.throwType, hand: G.hand, hyzer, aimDeg, wrongWay });
-  const traj = flight.trajectory.map(p => ({ x: G.lie.x + p.x, y: G.lie.y + p.y, z: p.z, t: p.t }));
+  // the swipe is relative to where you're facing (toward the basket from this lie; 0 on the tee)
+  const phi = faceAngle(), c = Math.cos(phi), sn = Math.sin(phi); G.flightPhi = phi;
+  const traj = flight.trajectory.map(p => ({ x: G.lie.x + c * p.x - sn * p.y, y: G.lie.y + sn * p.x + c * p.y, z: p.z, t: p.t }));
   let stop = traj.length - 1;
   for (let i = 0; i < traj.length; i++) {
     if (Math.abs(traj[i].y) > G.hole.corridorHalf) { stop = i; break; }
@@ -188,7 +195,8 @@ function animateFlight(path, disc, done) {
     const e = (nowT - start) / 1000 * speed;
     // chase cam: ease to ~CHASE_BACK m behind the disc, follow its lateral drift, keep eye height
     const dp = G.discState.pos;
-    easeCam([dp[0] - CHASE_BACK, dp[1], CAM_Z], dt, 4.5);
+    const ph = G.flightPhi || 0;
+    easeCam([dp[0] - CHASE_BACK * Math.cos(ph), dp[1] - CHASE_BACK * Math.sin(ph), CAM_Z], dt, 4.5);
     if (e >= total) { const p = path[path.length - 1]; G.discState.pos = [p.x, p.y, p.z]; render(); G.discState.flying = false; render(); done && done(); return; }
     let i = 1; while (i < path.length && path[i].t < e) i++;
     const a = path[i - 1], b = path[Math.min(i, path.length - 1)], f = b.t === a.t ? 0 : (e - a.t) / (b.t - a.t);
@@ -267,7 +275,7 @@ function render() {
     if (G.drag && !G.animating && G.putt.preview) opts.preview = G.putt.preview;
     world.drawPutt(ctx, G.discState, G.putt, opts);
   }
-  else world.drawFairway(ctx, G.discState, opts);
+  else world.drawFairway(ctx, G.discState, opts, G.vp);
   if (G.drag && G.mode !== 'putt' && (G.screen === 'play' || G.screen === 'putt')) drawAim();
 }
 
@@ -342,7 +350,7 @@ function loadAssets() {
     const im = new Image(); const file = ASSET_FILE[name] || (name + '.jpg');
     im.onload = () => { IMG[name] = im; res(); };
     im.onerror = () => { res(); };
-    im.src = 'assets/' + file;
+    im.src = 'assets/' + file + '?v=' + BUILD;
   })));
 }
 
@@ -372,6 +380,7 @@ async function init() {
   el('btn-putt').onclick = () => { if (G.mode === 'fairway' && distM() <= PUTT.maxDistM) { enterPutt(); render(); } };
   el('btn-throw').onclick = () => { G.mode = 'fairway'; G.putt = null; snapCam(); updateHUD(); render(); };
 
+  for (const n of document.querySelectorAll('.build-tag')) n.textContent = 'build ' + BUILD;
   showScreen('menu'); fit();
   await loadAssets();
   world = new World(cam, IMG);
@@ -402,7 +411,10 @@ async function init() {
       G.discState = { flying: true, pos: [G.lie.x + p.x, G.lie.y + p.y, p.z], disc: DISCS[G.disc], roll: 1, trail: [] };
       G.mode = 'fairway'; G.putt = null; render(); return true; },
     enterPutt, enterPuttAt: (d) => { const b = G.hole.basket; G.lie = { x: b.x - d, y: b.y }; enterPutt(); render(); },
-    finishHole: holeComplete, camPos: () => [...cam.pos],
+    setLie: (x, y) => { G.lie = { x, y }; G.mode = 'fairway'; G.putt = null; snapCam(); updateHUD(); render(); },
+    discScreen: () => { const p = G.discState.pos, q = cam.project(p[0], p[1], p[2]); return { x: q.sx, y: q.sy, visible: q.visible, flying: !!G.discState.flying }; },
+    finishHole: holeComplete, camPos: () => [...G.vp], build: BUILD,
+    view: () => world.lastView ? { s: world.lastView.s, dv: world.lastView.dv, rect: { ...world.lastView.rect }, basket: world.basketBox ? { ...world.basketBox } : null, anchor: [world.base.au, world.base.av] } : null,
   };
   window.DG_READY = true;
 }

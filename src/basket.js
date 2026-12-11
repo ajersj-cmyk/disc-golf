@@ -1,6 +1,6 @@
 // basket.js — draws the photoreal basket (yellow drum + oval chain cone + wire cage + pole).
 // Matches the reference photos in shape/density. NO brand text. Pure Canvas drawing.
-import { BASKET } from './physics.js';
+import { BASKET } from './physics.js?v=3';
 
 const R = BASKET.catchRadius;           // ~0.33 m visual radius
 const FLATTEN = 0.26;                    // ellipse squash for near-horizontal camera
