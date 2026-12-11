@@ -1,0 +1,78 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #20241a; overflow: hidden;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #3a3326; }
+#stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+#game { position: absolute; inset: 0; touch-action: none; display: block; }
+
+.screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5; }
+.screen.hidden { display: none; }
+.overlay { background: transparent; pointer-events: none; align-items: stretch; justify-content: flex-start; flex-direction: column; }
+.overlay button, .overlay .chip, .overlay .choices { pointer-events: auto; }   /* bars stay click-through so swipes reach the canvas */
+
+/* paper-scrap cards */
+.paper { background:
+  radial-gradient(circle at 30% 20%, rgba(255,255,255,0.5), rgba(255,255,255,0) 60%),
+  linear-gradient(145deg, #f6efdc, #efe4c8); }
+.card { border: 1px solid #d8cba6; border-radius: 16px; padding: 26px 30px; text-align: center;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35), inset 0 0 40px rgba(210,190,150,0.25); max-width: 440px; position: relative; }
+.card::after { content:''; position:absolute; inset:5px; border:1px dashed rgba(150,130,90,0.35); border-radius:12px; pointer-events:none; }
+h1 { margin: 0 0 4px; font-size: 42px; letter-spacing: 1px; color: #4a5a32; font-family: Georgia, 'Times New Roman', serif; }
+h2 { margin: 0 0 8px; color: #4a5a32; font-family: Georgia, serif; }
+.sub { margin: 0 0 16px; color: #8a7f5f; } .sub.small { font-size: 12px; margin-top: 10px; }
+.row { display: flex; gap: 14px; justify-content: center; }
+
+.btn { background: linear-gradient(#cf9436,#b9792a); color: #fff; border: none; border-radius: 12px; padding: 12px 24px;
+  font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.25); margin: 6px; }
+.btn:hover { filter: brightness(1.06); } .btn.big { padding: 14px 44px; font-size: 20px; }
+.btn.ghost { background: transparent; color: #7a6a44; border: 1px solid #c3b183; box-shadow: none; font-size: 13px; }
+
+.course { background: rgba(255,255,255,0.45); border: 1px solid #d8cba6; border-radius: 12px; padding: 16px; margin: 10px 0; cursor: pointer; }
+.course:hover { background: rgba(255,255,255,0.7); }
+.course-name { font-weight: 800; color: #4a5a32; font-size: 20px; font-family: Georgia, serif; }
+.course-sub { font-size: 13px; color: #8a7f5f; margin-top: 4px; }
+.course-go { margin-top: 10px; color: #b9792a; font-weight: 700; }
+
+/* wooden tee sign */
+.teesign { background: linear-gradient(#8a5a2b,#6e4420); color: #f6ead0; border-radius: 14px; padding: 26px 34px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.45), inset 0 2px 0 rgba(255,255,255,0.15); border: 3px solid #4e2f16; max-width: 440px; }
+.ts-name { font-size: 34px; font-weight: 800; font-family: Georgia, serif; letter-spacing: 1px; }
+.ts-meta { font-size: 16px; margin: 6px 0 10px; color: #f0d9ab; }
+.ts-notes { font-size: 13px; color: #e6cfa0; font-style: italic; margin-bottom: 16px; }
+.teesign .btn { background: linear-gradient(#e7c56a,#caa33f); color: #4a3310; }
+
+/* HUD */
+.hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 12px; gap: 8px; }
+.scrap { background: rgba(247,241,224,0.92); color: #4a4330; border: 1px solid #d3c198; border-radius: 8px;
+  padding: 6px 12px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,0.25); transform: rotate(-1deg); }
+.scrap.right { transform: rotate(1deg); display: flex; align-items: center; gap: 8px; }
+.mini { background: #b9792a; color: #fff; border: none; border-radius: 6px; width: 24px; height: 24px; cursor: pointer; font-size: 12px; }
+.hud-bottom { margin-top: auto; padding: 10px 14px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mode { color: #fff; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,0.75); font-size: 14px; }
+.controls { display: flex; align-items: center; gap: 14px; }
+.throw-toggle { display: flex; background: rgba(30,26,16,0.55); border-radius: 12px; overflow: hidden; }
+.tbtn { background: transparent; color: #ece4cf; border: none; padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
+.tbtn.active { background: linear-gradient(#cf9436,#b9792a); color: #fff; }
+.chip { background: rgba(30,26,16,0.68); border: 2px solid var(--dc, #ff7a1a); color: #fff; border-radius: 999px;
+  padding: 10px 20px; font-weight: 800; cursor: pointer; min-width: 92px; text-align: center; }
+.chip.locked { border-style: dashed; opacity: 0.9; cursor: default; }
+.choices { display: flex; gap: 10px; }
+.choices.hidden { display: none; }
+.dc { display: flex; flex-direction: column; align-items: center; background: rgba(247,241,224,0.95);
+  border: 1px solid #d3c198; border-radius: 12px; padding: 8px 14px; cursor: pointer; min-width: 92px; }
+.dc b { color: #4a5a32; } .dc small { color: #8a7f5f; font-size: 11px; }
+
+.banner { align-self: center; margin: 6px auto 0; background: rgba(30,26,16,0.74); color: #fff; padding: 8px 16px;
+  border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity 0.2s; font-size: 14px; max-width: 90%; text-align: center; }
+.banner.show { opacity: 1; } .banner.good { background: rgba(70,120,60,0.9); } .banner.miss { background: rgba(150,80,45,0.9); }
+
+
+/* round complete scorecard */
+.rc-total { font-size: 22px; font-weight: 800; color: #4a5a32; margin: 8px 0 14px; }
+.rc-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rc-table th, .rc-table td { text-align: left; padding: 3px 8px; border-bottom: 1px solid rgba(150,130,90,0.25); }
+.rc-table th { color: #8a7f5f; }
+.hidden { display: none; }
+
+/* putt/throw mode buttons (not meters/dials) */
+.tbtn.pill { background: rgba(247,241,224,0.92); color: #4a5a32; border-radius: 999px; border: 1px solid #d3c198; }
+.tbtn.pill.hidden { display: none; }

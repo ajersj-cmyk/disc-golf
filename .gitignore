@@ -1,0 +1,8 @@
+node_modules/
+artref/
+ref/
+screenshots/
+*.log
+assets/*_raw.jpg
+assets/prev_*.jpg
+assets/*.py

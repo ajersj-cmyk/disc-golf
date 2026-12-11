@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Pines — Field &amp; Co. Disc Golf</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- MENU -->
+  <div id="scr-menu" class="screen">
+    <div class="card paper">
+      <h1>The Pines</h1>
+      <p class="sub">Field &amp; Co. — a watercolor round</p>
+      <button id="btn-play" class="btn big">Play</button>
+      <button id="lite-toggle" class="btn ghost">Effects: Full</button>
+    </div>
+  </div>
+
+  <!-- COURSE SELECT -->
+  <div id="scr-course" class="screen hidden">
+    <div class="card paper">
+      <h2>Choose a course</h2>
+      <div id="course-card" class="course">
+        <div class="course-name">The Pines</div>
+        <div class="course-sub">9 holes · Par 30 · pines, dogwood &amp; azalea</div>
+        <div class="course-go">Tap to play ▶</div>
+      </div>
+      <p class="sub small">More courses coming.</p>
+    </div>
+  </div>
+
+  <!-- HAND -->
+  <div id="scr-hand" class="screen hidden">
+    <div class="card paper">
+      <h2>Which hand do you throw with?</h2>
+      <p class="sub">Choose once. Lefty mirrors every throw.</p>
+      <div class="row"><button id="hand-R" class="btn big">Right</button><button id="hand-L" class="btn big">Left</button></div>
+    </div>
+  </div>
+
+  <!-- HOLE INTRO (tee sign) -->
+  <div id="scr-intro" class="screen hidden">
+    <div class="teesign">
+      <div id="intro-name" class="ts-name">The Allee</div>
+      <div id="intro-meta" class="ts-meta">Hole 1 · Par 3 · 270 ft</div>
+      <div id="intro-notes" class="ts-notes"></div>
+      <button id="intro-start" class="btn">Tee off</button>
+    </div>
+  </div>
+
+  <!-- IN-PLAY HUD -->
+  <div id="scr-hud" class="screen overlay hidden">
+    <div class="hud-top">
+      <div class="scrap"><span id="hud-hole">The Allee · Par 3</span></div>
+      <div class="scrap right"><span id="hud-dist">—</span> · <span id="hud-strokes">Shot 1</span> · <span id="hud-hand">Righty</span> · <b id="hud-score">E</b>
+        <button id="hud-menu" class="mini">☰</button></div>
+    </div>
+    <div id="banner" class="banner"></div>
+    <div class="hud-bottom">
+      <div id="hud-mode" class="mode">Swipe up toward the basket</div>
+      <div class="controls">
+        <button id="btn-putt" class="tbtn pill hidden">Putt from here</button>
+        <button id="btn-throw" class="tbtn pill hidden">Throw instead</button>
+        <div class="throw-toggle"><button id="t-backhand" class="tbtn active">Backhand</button><button id="t-flick" class="tbtn">Flick</button></div>
+        <div id="disc-chip" class="chip"><span id="chip-current">Ridge</span></div>
+      </div>
+      <div id="disc-choices" class="choices hidden">
+        <button id="dc-ridge" class="dc"><b>Ridge</b><small>Driver · 9/3/0/4</small></button>
+        <button id="dc-quill" class="dc"><b>Quill</b><small>Mid · 5/4/-1/1</small></button>
+        <button id="dc-bell"  class="dc"><b>Bell</b><small>Putter · 3/2/0/3</small></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOLE COMPLETE -->
+  <div id="scr-holecomplete" class="screen hidden">
+    <div class="card paper">
+      <h1 id="hc-term">Birdie</h1>
+      <p id="hc-detail" class="sub"></p>
+      <button id="hc-next" class="btn big">Next hole</button>
+    </div>
+  </div>
+
+  <!-- ROUND COMPLETE -->
+  <div id="scr-roundcomplete" class="screen hidden">
+    <div class="card paper">
+      <h2>Round complete</h2>
+      <div id="rc-total" class="rc-total"></div>
+      <div id="rc-table" class="rc-table"></div>
+      <button id="rc-again" class="btn big">Play again</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>

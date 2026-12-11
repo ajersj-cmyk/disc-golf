@@ -1,0 +1,21 @@
+import { DISCS } from '../src/discs.js';
+import { simulateThrow } from '../src/physics.js';
+function run(label,o){ const r=simulateThrow(o); console.log(`${label.padEnd(34)} ${r.distFeet.toFixed(0)}ft  down=${r.downrangeM.toFixed(1)}m lat=${r.lateralM.toFixed(1)}m  maxH=${r.maxHeightM.toFixed(1)}m t=${r.flightTime.toFixed(1)}s`); }
+const R=DISCS.ridge,Q=DISCS.quill,B=DISCS.bell;
+console.log('--- full power RHBH ---');
+run('Ridge full BH', {disc:R,power:1,throwType:'backhand',hand:'R',hyzer:0});
+run('Quill full BH', {disc:Q,power:1,throwType:'backhand',hand:'R',hyzer:0});
+run('Bell  full BH', {disc:B,power:1,throwType:'backhand',hand:'R',hyzer:0});
+console.log('--- Ridge short throw (should dump early 150-200ft) ---');
+run('Ridge 0.6 power BH', {disc:R,power:0.6,throwType:'backhand',hand:'R',hyzer:0});
+run('Ridge 0.5 power BH', {disc:R,power:0.5,throwType:'backhand',hand:'R',hyzer:0});
+console.log('--- hyzer/anhyzer ---');
+run('Ridge full BH HYZER(+1)', {disc:R,power:1,throwType:'backhand',hand:'R',hyzer:1});
+run('Quill full BH ANHYZER(-1) stay right', {disc:Q,power:1,throwType:'backhand',hand:'R',hyzer:-1});
+console.log('--- FLICK mirrors (fade right) ---');
+run('Ridge full FLICK RH', {disc:R,power:1,throwType:'flick',hand:'R',hyzer:0});
+console.log('--- LEFTY mirrors ---');
+run('Ridge full BH LEFT hand', {disc:R,power:1,throwType:'backhand',hand:'L',hyzer:0});
+run('Ridge full FLICK LEFT hand', {disc:R,power:1,throwType:'flick',hand:'L',hyzer:0});
+console.log('--- wrong-way swipe (shorter + early fade) ---');
+run('Ridge full BH wrongWay', {disc:R,power:1,throwType:'backhand',hand:'R',hyzer:0,wrongWay:true});
