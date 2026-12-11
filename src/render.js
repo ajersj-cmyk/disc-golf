@@ -41,12 +41,20 @@ export class World {
   drawFairway(ctx, disc, opts = {}) {
     const cam = this.cam, W = cam.w, H = cam.h, b = this.hole.basket;
     ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(this.sharp, 0, 0);
+    // painted backdrop creeps in as the camera advances downrange (scaled about the ground horizon so the
+    // basket-on-ground alignment is untouched), with a small lateral pan. s=1 at the tee = original framing.
+    const prog = Math.max(0, Math.min(1, cam.pos[0] / Math.max(10, b.x - 10)));
+    const s = 1 + 0.95 * prog;
+    if (s > 1.001) {
+      const hy = H * cam.horizon, lim = (s - 1) * W / 2;
+      const pan = Math.max(-lim, Math.min(lim, -cam.pos[1] * 14 * s));
+      ctx.drawImage(this.sharp, 0, 0, W, H, W / 2 - (W / 2) * s + pan, hy - hy * s, W * s, H * s);
+    } else ctx.drawImage(this.sharp, 0, 0);
     const beyond = disc && disc.flying && disc.pos[0] > b.x;
     if (beyond) this._discFair(ctx, disc, opts);
     this._basketFair(ctx, b);
     if (!beyond && disc && disc.flying) this._discFair(ctx, disc, opts);
-    this._foreground(ctx, opts);
+    this._foreground(ctx, opts, prog);
   }
 
   _basketFair(ctx, b) {
@@ -116,13 +124,19 @@ export class World {
     ctx.restore();
   }
 
-  _foreground(ctx, opts) {
+  _foreground(ctx, opts, prog = 0) {
     const az = this.img.azalea; if (!az) return;
-    const W = this.cam.w, H = this.cam.h, s = Math.min(W, H) * 0.42;
+    const W = this.cam.w, H = this.cam.h, s = Math.min(W, H) * 0.42 * (1 + 0.5 * prog);
     const w = s, h = s * (az.height / az.width);
-    ctx.drawImage(az, -w * 0.08, H - h * 0.92, w, h);
-    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
-    ctx.drawImage(az, -w * 0.08, H - h * 0.92, w, h); ctx.restore();
+    // azalea corners swell and slide past the edges as you advance downrange (you walk by them)
+    const slide = prog * w * 0.55, a = 1 - Math.min(1, prog * 1.15);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    if (a > 0.01) {
+      ctx.drawImage(az, -w * 0.08 - slide, H - h * 0.92 + prog * h * 0.35, w, h);
+      ctx.translate(W, 0); ctx.scale(-1, 1);
+      ctx.drawImage(az, -w * 0.08 - slide, H - h * 0.92 + prog * h * 0.35, w, h);
+    }
+    ctx.restore();
   }
 
   // ---- Paper Toss putt frame ----
